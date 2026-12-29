@@ -79,3 +79,5 @@ node --test after/server.test.js
 - **Writer conversation (Gemini):** `409b87220a934953b9adb34f5ab7ec57`
 - **Builder conversation (OpenCode blind `POST /users`):** `0c3614be77c846feb601ebd8d0802612`
 - **Auditor session (read-only review):** `ses_d3dda3182ffet6uqXT4ILhJ1e4`
+
+<!-- test PR bot run -->
