@@ -50,6 +50,18 @@ meko-demo/
 └── README.md
 ```
 
+## Automated GitHub Action PR Review Bot
+Every Pull Request triggers [`.github/workflows/meko-pr-review.yml`](./.github/workflows/meko-pr-review.yml), which runs [`scripts/meko-review.js`](./scripts/meko-review.js) (zero dependencies, built-in Node.js only):
+- Queries **live Meko MCP** (`https://mcp.mekodata.ai/mcp`) using `MEKO_API_KEY` + `MEKO_DATAPACK_ID` from GitHub Secrets.
+- Checks changed files against all **5 Meko standards (`S1–S5`)**, citing the exact **Meko Memory ID** for every check.
+- Posts an automatic **PASS/FAIL review comment** on the PR and **blocks merge** (exit code `1`) on any violation.
+
+Test locally (offline dry-run):
+```powershell
+node scripts/meko-review.js --dir before --local-only   # 0/5 FAIL (exit 1)
+node scripts/meko-review.js --dir after  --local-only   # 5/5 PASS (exit 0)
+```
+
 ## Run Tests Locally
 No `npm install` required (built-in `node:http` and `node:test`):
 

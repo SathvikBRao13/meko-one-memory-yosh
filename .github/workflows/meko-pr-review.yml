@@ -1,0 +1,53 @@
+name: Meko PR Review Bot
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  meko-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run unit tests (after/)
+        run: node --test after/server.test.js
+
+      - name: Review against live Meko standards
+        id: review
+        continue-on-error: true
+        env:
+          MEKO_API_KEY: ${{ secrets.MEKO_API_KEY }}
+          MEKO_DATAPACK_ID: ${{ secrets.MEKO_DATAPACK_ID || '11c8752a-f504-4b64-a61d-61cb533b248e' }}
+        run: node scripts/meko-review.js --dir after --out pr-review-report.md
+
+      - name: Post Meko PR review comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const body = fs.existsSync('pr-review-report.md')
+              ? fs.readFileSync('pr-review-report.md', 'utf8')
+              : 'Meko PR Review Bot did not produce a report.';
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
+
+      - name: Enforce Meko standards gate
+        if: steps.review.outcome == 'failure'
+        run: |
+          echo "PR blocked: one or more Meko team standards failed."
+          exit 1
