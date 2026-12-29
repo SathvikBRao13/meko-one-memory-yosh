@@ -55,11 +55,15 @@ Every Pull Request triggers [`.github/workflows/meko-pr-review.yml`](./.github/w
 - Queries **live Meko MCP** (`https://mcp.mekodata.ai/mcp`) using `MEKO_API_KEY` + `MEKO_DATAPACK_ID` from GitHub Secrets.
 - Checks changed files against all **5 Meko standards (`S1–S5`)**, citing the exact **Meko Memory ID** for every check.
 - Posts an automatic **PASS/FAIL review comment** on the PR and **blocks merge** (exit code `1`) on any violation.
+- **💉 Bug Vaccine (`--vaccinate`):** On any failure, automatically writes a negative memory (`BUG VACCINE [S1–S5]`) back to Meko so **one failed PR permanently immunizes every future agent session and repo**.
+
+## Interactive Trace Dashboard (Theme 07 — Show Your Work)
+Open [`dashboard/index.html`](./dashboard/index.html) directly in any browser (zero build step) to interactively inspect every standard (`S1–S5`), exact **before vs after** code, **Meko Memory ID**, **agent chain of custody**, **90% live token savings**, and the **0.00 → 0.50 → 0.70 (+ Memory)** Self-learning chart.
 
 Test locally (offline dry-run):
 ```powershell
-node scripts/meko-review.js --dir before --local-only   # 0/5 FAIL (exit 1)
-node scripts/meko-review.js --dir after  --local-only   # 5/5 PASS (exit 0)
+node scripts/meko-review.js --dir before --local-only --vaccinate  # 0/5 FAIL + Bug Vaccines
+node scripts/meko-review.js --dir after  --local-only              # 5/5 PASS (exit 0)
 ```
 
 ## Run Tests Locally
@@ -79,3 +83,5 @@ node --test after/server.test.js
 - **Writer conversation (Gemini):** `409b87220a934953b9adb34f5ab7ec57`
 - **Builder conversation (OpenCode blind `POST /users`):** `0c3614be77c846feb601ebd8d0802612`
 - **Auditor session (read-only review):** `ses_d3dda3182ffet6uqXT4ILhJ1e4`
+
+<!-- test PR bot run -->
