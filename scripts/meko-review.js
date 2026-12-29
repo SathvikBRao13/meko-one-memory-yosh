@@ -9,7 +9,7 @@
  *
  * Usage:
  *   MEKO_API_KEY=... MEKO_DATAPACK_ID=... node scripts/meko-review.js --dir after
- *   MEKO_API_KEY=... MEKO_DATAPACK_ID=... node scripts/meko-review.js --dir before
+ *   MEKO_API_KEY=... MEKO_DATAPACK_ID=... node scripts/meko-review.js --dir before --vaccinate
  *   node scripts/meko-review.js --dir after --local-only   # dry-run without network
  */
 
@@ -24,6 +24,7 @@ const args = process.argv.slice(2);
 const dirIdx = args.indexOf('--dir');
 const targetDir = dirIdx >= 0 && args[dirIdx + 1] ? path.resolve(args[dirIdx + 1]) : process.cwd();
 const localOnly = args.includes('--local-only');
+const vaccinate = args.includes('--vaccinate');
 const reportOutIdx = args.indexOf('--out');
 const reportOutPath = reportOutIdx >= 0 && args[reportOutIdx + 1] ? path.resolve(args[reportOutIdx + 1]) : null;
 
@@ -221,7 +222,37 @@ function evaluate(files, memories) {
   return results;
 }
 
-function formatMarkdown(targetLabel, mekoMeta, results) {
+async function recordBugVaccines(targetLabel, mekoMeta, results) {
+  const failures = results.filter((r) => !r.pass);
+  if (failures.length === 0) return [];
+  if (localOnly || !MEKO_API_KEY || !mekoMeta.conversationId) {
+    return failures.map((f) => ({
+      id: f.id,
+      status: 'dry-run',
+      text: `BUG VACCINE [${f.id}] (${targetLabel}): Avoid "${f.detail}" — follow standard ${f.name} (ref memory ${f.memoryId}).`,
+    }));
+  }
+
+  const saved = [];
+  for (let i = 0; i < failures.length; i++) {
+    const f = failures[i];
+    const vaccineText = `BUG VACCINE [${f.id}] detected in ${targetLabel}: Violation — ${f.detail} Prevention rule — strictly enforce ${f.name} (original standard memory: ${f.memoryId}).`;
+    const res = await mcpCall(
+      'memory_add',
+      {
+        datapack_id: MEKO_DATAPACK_ID,
+        conversation_id: mekoMeta.conversationId,
+        text: vaccineText,
+      },
+      10 + i
+    );
+    const addedId = res?.results?.[0]?.id || 'added';
+    saved.push({ id: f.id, status: 'vaccinated', memoryId: addedId, text: vaccineText });
+  }
+  return saved;
+}
+
+function formatMarkdown(targetLabel, mekoMeta, results, vaccines = []) {
   const passed = results.filter((r) => r.pass).length;
   const total = results.length;
   const badge = passed === total ? '✅ PASS' : '❌ FAIL';
@@ -247,6 +278,14 @@ function formatMarkdown(targetLabel, mekoMeta, results) {
     lines.push(`> **Ready to merge:** All ${total} Meko team standards satisfied.`);
   }
 
+  if (vaccines.length > 0) {
+    lines.push('');
+    lines.push(`### 💉 Bug Vaccines Recorded in Meko (${vaccines.length})`);
+    for (const v of vaccines) {
+      lines.push(`- **${v.id}** (\`${v.status}${v.memoryId ? ` · ${v.memoryId}` : ''}\`): ${v.text}`);
+    }
+  }
+
   return lines.join('\n');
 }
 
@@ -255,7 +294,8 @@ async function main() {
   const files = collectJsFiles(targetDir);
   const results = evaluate(files, mekoMeta.memories);
   const targetLabel = path.basename(targetDir);
-  const md = formatMarkdown(targetLabel, mekoMeta, results);
+  const vaccines = vaccinate ? await recordBugVaccines(targetLabel, mekoMeta, results) : [];
+  const md = formatMarkdown(targetLabel, mekoMeta, results, vaccines);
 
   console.log(md);
 
